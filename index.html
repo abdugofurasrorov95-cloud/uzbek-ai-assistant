@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O'zbek Ovozli Yordamchi</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: white;
+        }
+
+        .header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .time-display {
+            text-align: center;
+            padding: 30px 20px;
+            font-size: 48px;
+            font-weight: bold;
+        }
+
+        .date-display {
+            text-align: center;
+            font-size: 18px;
+            opacity: 0.9;
+            margin-top: -20px;
+        }
+
+        .main-circle {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .voice-button {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: 4px solid white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .voice-button:active {
+            transform: scale(0.95);
+        }
+
+        .voice-button.listening {
+            animation: pulse 1.5s infinite;
+            background: rgba(255,255,255,0.4);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .mic-icon {
+            font-size: 80px;
+        }
+
+        .status-text {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 18px;
+            min-height: 60px;
+            padding: 0 20px;
+        }
+
+        .response-box {
+            background: rgba(0,0,0,0.3);
+            margin: 20px;
+            padding: 20px;
+            border-radius: 15px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 20px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .quick-btn {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .quick-btn:active {
+            background: rgba(255,255,255,0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎤 O'zbek Yordamchi</h1>
+        <p>Menga "Salom" deb murojaat qiling</p>
+    </div>
+
+    <div class="time-display" id="timeDisplay">00:00</div>
+    <div class="date-display" id="dateDisplay">Dushanba, 1 Yanvar</div>
+
+    <div class="main-circle">
+        <div class="voice-button" id="voiceBtn">
+            <div class="mic-icon">🎙️</div>
+        </div>
+    </div>
+
+    <div class="status-text" id="statusText">
+        Bosing va gapiring...
+    </div>
+
+    <div class="response-box" id="responseBox" style="display:none;"></div>
+
+    <div class="quick-actions">
+        <button class="quick-btn" onclick="quickAction('Soat necha bo\'ldi?')">⏰ Vaqt</button>
+        <button class="quick-btn" onclick="quickAction('Bugun qanday kun?')">📅 Sana</button>
+        <button class="quick-btn" onclick="quickAction('Ob-havo qanday?')">🌤️ Ob-havo</button>
+        <button class="quick-btn" onclick="quickAction('Menga qo\'shiq ayt')">🎵 Qo'shiq</button>
+    </div>
+
+    <script>
+        const voiceBtn = document.getElementById('voiceBtn');
+        const statusText = document.getElementById('statusText');
+        const responseBox = document.getElementById('responseBox');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const dateDisplay = document.getElementById('dateDisplay');
+
+        // Vaqt va sanani yangilash
+        function updateTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            timeDisplay.textContent = `${hours}:${minutes}`;
+
+            const days = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+            const months = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+            
+            dateDisplay.textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+        }
+
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        let recognition;
+        let isListening = false;
+
+        // Ovozni tanish (Web Speech API)
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.lang = 'uz-UZ';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                isListening = true;
+                voiceBtn.classList.add('listening');
+                statusText.textContent = '🎤 Tinglamoqdaman...';
+            };
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                statusText.textContent = `Siz: "${transcript}"`;
+                processCommand(transcript);
+            };
+
+            recognition.onerror = function(event) {
+                statusText.textContent = '❌ Xatolik yuz berdi. Qaytadan urinib ko\'ring.';
+                voiceBtn.classList.remove('listening');
+                isListening = false;
+            };
+
+            recognition.onend = function() {
+                voiceBtn.classList.remove('listening');
+                isListening = false;
+            };
+        }
+
+        voiceBtn.addEventListener('click', function() {
+            if (recognition) {
+                if (isListening) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                }
+            } else {
+                statusText.textContent = '❌ Brauzer ovozni tanishni qo\'llab-quvvatlamaydi';
+            }
+        });
+
+        function quickAction(command) {
+            statusText.textContent = `Siz: "${command}"`;
+            processCommand(command);
+        }
+
+        async function processCommand(command) {
+            const lowerCommand = command.toLowerCase();
+            
+            // Mahalliy buyruqlar
+            if (lowerCommand.includes('salom') || lowerCommand.includes('assalom')) {
+                showResponse('Assalomu alaykum! Sizga qanday yordam bera olaman?');
+                speak('Assalomu alaykum! Sizga qanday yordam bera olaman?');
+                return;
+            }
+            
+            if (lowerCommand.includes('soat') || lowerCommand.includes('vaqt')) {
+                const now = new Date();
+                const hours = now.getHours();
+                const minutes = now.getMinutes();
+                const response = `Hozir soat ${hours} da ${minutes} minut`;
+                showResponse(response);
+                speak(response);
+                return;
+            }
+            
+            if (lowerCommand.includes('sana') || lowerCommand.includes('bugun')) {
+                const now = new Date();
+                const days = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+                const response = `Bugun ${days[now.getDay()]}, ${now.getDate()}-chi kun`;
+                showResponse(response);
+                speak(response);
+                return;
+            }
+
+            // AI javob
+            try {
+                const response = await fetch('https://api.anthropic.com/v1/messages', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        model: 'claude-sonnet-4-20250514',
+                        max_tokens: 1000,
+                        system: 'Sen o\'zbek tilida ishlaydigan ovozli yordamchisan. Qisqa va aniq javob ber. Juda do\'stona va yordam beruvchi bo\'l.',
+                        messages: [{ role: 'user', content: command }]
+                    })
+                });
+
+                const data = await response.json();
+                const aiResponse = data.content
+                    .filter(item => item.type === 'text')
+                    .map(item => item.text)
+                    .join(' ');
+
+                showResponse(aiResponse);
+                speak(aiResponse);
+            } catch (error) {
+                showResponse('Kechirasiz, xatolik yuz berdi.');
+                speak('Kechirasiz, xatolik yuz berdi.');
+            }
+        }
+
+        function showResponse(text) {
+            responseBox.style.display = 'block';
+            responseBox.textContent = text;
+            setTimeout(() => {
+                statusText.textContent = 'Bosing va gapiring...';
+            }, 2000);
+        }
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ru-RU'; // O'zbek tili to'liq qo'llanilmasligi sababli rus tilidan foydalanamiz
+                utterance.rate = 0.9;
+                speechSynthesis.speak(utterance);
+            }
+        }
+    </script>
+</body>
+</html>
